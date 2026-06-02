@@ -1,0 +1,5 @@
+﻿data/
+scripts/node_modules/
+scripts/package-lock.json
+*.pyc
+__pycache__/
