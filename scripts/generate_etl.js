@@ -49,8 +49,8 @@ for (let i = 0; i < args.length; i++) {
 const positionalArgs = args.filter((a, i) => !a.startsWith('-') && !optionValues.has(a));
 const excelPath = positionalArgs[0] || path.join(__dirname, '..', 'data', '图库配置文件.xlsx');
 const listMode = args.includes('--list');
-const sourceIdx = args.indexOf('--source');
-const tagIdx = args.indexOf('--tag');
+let sourceIdx = args.indexOf('--source'); if (sourceIdx < 0) sourceIdx = args.indexOf('-s');
+let tagIdx = args.indexOf('--tag'); if (tagIdx < 0) tagIdx = args.indexOf('-t');
 const outputIdx = args.indexOf('-o');
 const targetSource = sourceIdx >= 0 ? args[sourceIdx + 1] : 'CM_DEVICE';
 const targetTag = tagIdx >= 0 ? args[tagIdx + 1] : null;

@@ -1,6 +1,6 @@
 ---
 name: doris-nebula-etl
-description: Doris 到 NebulaGraph 图库数据导入 ETL 脚本生成器。当用户需要：(1)根据 Excel 配置表生成 Python ETL 脚本 (2)将 Doris 库表数据转换为 Nebula 图库导入脚本 (3)处理 cm_device 等图库标签的数据转换 (4)按指定标签名筛选生成单独脚本 (5)生成 Doris 导入 Nebula 的 handler 脚本 时触发。触发词：生成ETL脚本、图库导入、doris转nebula、hanler_xxx.py、检查标签数据、数据检查报告、标签有值报告。
+description: Doris 到 NebulaGraph 图库数据导入 ETL 脚本生成器。当用户需要：(1)根据 Excel 配置表生成 Python ETL 脚本 (2)将 Doris 库表数据转换为 Nebula 图库导入脚本 (3)处理 cm_device 等图库标签的数据转换 (4)按指定标签名筛选生成单独脚本 (5)生成 Doris 导入 Nebula 的 handler 脚本 时触发。触发词：生成ETL脚本、图库导入、doris转nebula、hanler_xxx.py、检查标签数据、数据检查报告、标签有值报告、运行ETL、执行导入、一键导入。
 ---
 
 # Doris → NebulaGraph ETL 脚本生成器
@@ -155,6 +155,86 @@ def check_tags():
 ❌ 以下标签在 Doris 中无数据:
    - TAG_CM_DEVICE_5GSCP_HSCP
    ...
+```
+
+---
+
+## 功能三：一键生成并执行
+
+自动生成 Python 脚本并直接运行，无需手动操作。
+
+### 前置条件
+
+生成的 Python 脚本依赖 `doris_to_nebula.py` 模块和数据库连接，需要：
+
+1. **运行时目录**：包含 `doris_to_nebula.py` 的目录（含 Doris/Nebula 连接配置）
+2. **Python 依赖**：`pymysql`, `pandas`, `nebula3-python` 等
+3. **网络**：能访问 Doris 和 Nebula Graph 数据库
+
+设置运行时目录（二选一）：
+```bash
+# 方式1：环境变量
+set DORIS_ETL_RUNTIME=D:\产品材料\...\doris-to-nebula
+
+# 方式2：命令行参数
+node run_etl.js etl TAG_XXX --runtime D:\产品材料\...\doris-to-nebula
+```
+
+### 使用方式
+
+```bash
+node ~/.qclaw/skills/doris-nebula-etl/scripts/run_etl.js <command> [选项]
+```
+
+### 命令
+
+| 命令 | 说明 |
+|------|------|
+| `etl <tag>` | 生成并运行指定标签的 ETL 导入脚本 |
+| `check [tag]` | 生成并运行数据检查报告（可选指定标签） |
+| `list` | 列出所有可用标签 |
+
+### 选项
+
+| 选项 | 说明 |
+|------|------|
+| `--runtime <path>` | 指定 Python 运行时目录 |
+| `--dry-run` | 只生成脚本，不执行 |
+| `--source <name>` | 数据源表名（默认 CM_DEVICE） |
+
+### 常用命令
+
+```bash
+# 列出所有标签
+node run_etl.js list
+
+# 生成并运行单个标签的 ETL
+node run_etl.js etl TAG_CM_DEVICE_ROUTER_PE
+
+# 生成并运行全量检查报告
+node run_etl.js check
+
+# 只生成不执行（dry-run）
+node run_etl.js etl TAG_CM_DEVICE_ROUTER_PE --dry-run
+
+# 指定运行时目录
+node run_etl.js check --runtime D:\doris-to-nebula
+```
+
+### 执行流程
+
+```
+run_etl.js etl TAG_XXX
+  ↓
+1. 调用 generate_etl.js 生成 Python 脚本
+  ↓
+2. 自动查找 doris_to_nebula.py 运行时目录
+  ↓
+3. 复制脚本到运行时目录
+  ↓
+4. 执行 Python 脚本
+  ↓
+5. 清理临时文件，输出结果
 ```
 
 ---

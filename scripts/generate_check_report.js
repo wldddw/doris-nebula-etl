@@ -41,8 +41,8 @@ for (let i = 0; i < args.length; i++) {
 const positionalArgs = args.filter((a, i) => !a.startsWith('-') && !optionValues.has(a));
 const excelPath = positionalArgs[0] || path.join(__dirname, '..', 'data', '图库配置文件.xlsx');
 const listMode = args.includes('--list') || args.includes('-l');
-const sourceIdx = args.indexOf('--source') || args.indexOf('-s');
-const tagIdx = args.indexOf('--tag') || args.indexOf('-t');
+let sourceIdx = args.indexOf('--source'); if (sourceIdx < 0) sourceIdx = args.indexOf('-s');
+let tagIdx = args.indexOf('--tag'); if (tagIdx < 0) tagIdx = args.indexOf('-t');
 const outputIdx = args.indexOf('-o');
 const targetSource = sourceIdx >= 0 ? args[sourceIdx + 1] : 'CM_DEVICE';
 const targetTag = tagIdx >= 0 ? args[tagIdx + 1] : null;
@@ -128,6 +128,7 @@ lines.push(`# @Desc : 检查每个 ${sourceTable} 标签在 Doris 库中是否�
 lines.push('');
 lines.push('import sys');
 lines.push('from doris_to_nebula import *');
+lines.push('from doris_query_helper import init_doris_pool, query_doris, close_doris_pool');
 lines.push('');
 lines.push('');
 
