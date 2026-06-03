@@ -1,6 +1,6 @@
 ---
 name: doris-nebula-etl
-description: Doris 到 NebulaGraph 图库数据导入 ETL 脚本生成器。当用户需要：(1)根据 Excel 配置表生成 Python ETL 脚本 (2)将 Doris 库表数据转换为 Nebula 图库导入脚本 (3)处理 cm_device 等图库标签的数据转换 (4)按指定标签名筛选生成单独脚本 (5)生成 Doris 导入 Nebula 的 handler 脚本 时触发。触发词：生成ETL脚本、图库导入、doris转nebula、hanler_xxx.py。
+description: Doris 到 NebulaGraph 图库数据导入 ETL 脚本生成器。当用户需要：(1)根据 Excel 配置表生成 Python ETL 脚本 (2)将 Doris 库表数据转换为 Nebula 图库导入脚本 (3)处理 cm_device 等图库标签的数据转换 (4)按指定标签名筛选生成单独脚本 (5)生成 Doris 导入 Nebula 的 handler 脚本 时触发。触发词：生成ETL脚本、图库导入、doris转nebula、hanler_xxx.py、检查标签数据、数据检查报告、标签有值报告。
 ---
 
 # Doris → NebulaGraph ETL 脚本生成器
@@ -91,6 +91,73 @@ if __name__ == "__main__":
         insertSqlValue = ''' ... '''
         handler_data(dataDict['name'], baseSql, insertSqlValue, insertSql)
 ```
+
+## 功能二：标签数据检查报告
+
+生成 Python 脚本，逐个检查每个标签在 Doris 库中是否有数据，输出有值/无值报告。
+
+### 使用方式
+
+```bash
+node ~/.qclaw/skills/doris-nebula-etl/scripts/generate_check_report.js [选项]
+```
+
+### 选项
+
+与 `generate_etl.js` 选项一致：`--source`、`--tag`、`-o`、`--list`
+
+### 常用命令
+
+```bash
+# 生成全部标签的检查脚本
+node generate_check_report.js -o check_report_cm_device.py
+
+# 只检查某个标签
+node generate_check_report.js --tag TAG_CM_DEVICE_HOST_SERVER -o check_host_server.py
+
+# 查看所有标签
+node generate_check_report.js --list
+```
+
+### 输出格式
+
+```python
+#!/usr/bin/env python3
+from doris_to_nebula import *
+
+check_tags_cm_device=[
+    {"name": "TAG_XXX", "spec_id": 1024600001, "network_role_id": 102282},
+]
+
+def check_tags():
+    init_doris_pool()
+    # 对每个标签执行 COUNT(*) 查询
+    # 输出表格：序号 | 标签名 | 条件数 | 记录数 | 状态
+    # 汇总：有数据/无数据/异常
+    # 列出所有无数据标签
+```
+
+### 运行效果示例
+
+```
+🔍 开始检查 160 个标签在 Doris 库中的数据情况...
+
+--------------------------------------------------------------------------------
+序号  标签名                                         条件数      记录数  状态
+--------------------------------------------------------------------------------
+   1  TAG_CM_DEVICE_5GNRF_HNRF                          2        128  ✅ 有数据
+   2  TAG_CM_DEVICE_5GSCP_HSCP                          2          0  ❌ 无数据
+   ...
+--------------------------------------------------------------------------------
+
+📊 汇总: 共 160 个标签, 有数据 120 个, 无数据 35 个, 异常 5 个
+
+❌ 以下标签在 Doris 中无数据:
+   - TAG_CM_DEVICE_5GSCP_HSCP
+   ...
+```
+
+---
 
 ## 注意事项
 
