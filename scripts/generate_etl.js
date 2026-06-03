@@ -8,6 +8,32 @@
  *   node generate_etl.js                                    # 使用默认Excel
  *   node generate_etl.js <excel_path> [--source CM_DEVICE] [--tag TAG_XXX] [-o output.py] [--list]
  */
+/**
+ * 表级 SQL 模板配置
+ * 按需扩展：为不同数据源表配置别名、JOIN、字段列表
+ */
+const TABLE_SQL_CONFIG = {
+    CM_DEVICE: {
+        alias: 'cd',
+        from: 'cm_device cd',  // 表名在前，别名在后
+        joins: [
+            'left outer join rm_area ra on ra.id = cd.region_id',
+            'left outer join rm_area ra1 on ra1.id = cd.leaf_region_id',
+        ],
+        selectFields: [
+            'cd.id', 'cd.name', 'cd.code', 'cd.spec_id',
+            'cd.nm_ip', 'cd.nm_code', 'cd.nm_name',
+            'cd.region_id', 'cd.leaf_region_id',
+            'cd.network_role_id', 'cd.device_type_id',
+            'cd.longitude', 'cd.latitude',
+            'cd.facility_id', 'cd.tml_id', 'cd.sharding_id',
+            'cd.apply_net_id', 'cd.owner_net_id',
+            'ra.name as region_name', 'ra1.name as leaf_region_name',
+        ],
+    },
+    // 其他表后续按需添加
+};
+
 const XLSX = require('xlsx');
 const fs = require('fs');
 const path = require('path');
@@ -104,6 +130,10 @@ for (const item of results) {
     }
 }
 
+// 获取当前表的 SQL 配置
+const upperSource = sourceTable.toUpperCase();
+const sqlConfig = TABLE_SQL_CONFIG[upperSource] || null;
+
 const lines = [];
 lines.push('#!/usr/bin/env python3');
 lines.push('# --*-- conding:utf-8 --*--');
@@ -127,40 +157,68 @@ lines.push('');
 lines.push('if __name__ == "__main__":');
 lines.push('    init_nebula_pool() ##初始化');
 lines.push(`    for dataDict in model_vertex_${sourceLower}:`);
-lines.push(`        baseSql = f''' 
-                     select
-                   	id,
-                   	name,
-                   	code,
-                   	spec_id,
-                   	nm_ip,
-                   	nm_code,
-                   	nm_name,
-                   	region_id,
-                   	leaf_region_id,
-                   	'' as region_name,
-                   	'' as leaf_region_name,
-                   	network_role_id,
-                   	device_type_id,
-                   	longitude,
-                   	latitude,
-                   	facility_id,
-                   	tml_id,
-                   	sharding_id
-                   from
-                   	CM_DEVICE
-                   where
-                   	spec_id = {dataDict['spec_id']} 
-                    '''`);
+
+// 根据配置生成 baseSql
+if (sqlConfig) {
+    lines.push(`        baseSql = f''' `);
+    lines.push(`                     select`);
+    lines.push(`                    ${sqlConfig.selectFields.join(',\n                    ')}`);
+    lines.push(`                   from`);
+    lines.push(`                   \t${sqlConfig.from}`);
+    for (const j of sqlConfig.joins) {
+        lines.push(`                   \t${j}`);
+    }
+    lines.push(`                   where`);
+    lines.push(`                   \t${sqlConfig.alias}.spec_id = {dataDict['spec_id']} `);
+    lines.push(`                    '''`);
+} else {
+    lines.push(`        baseSql = f''' `);
+    lines.push(`                     select`);
+    lines.push(`                   \tid,`);
+    lines.push(`                   \tname,`);
+    lines.push(`                   \tcode,`);
+    lines.push(`                   \tspec_id,`);
+    lines.push(`                   \tnm_ip,`);
+    lines.push(`                   \tnm_code,`);
+    lines.push(`                   \tnm_name,`);
+    lines.push(`                   \tregion_id,`);
+    lines.push(`                   \tleaf_region_id,`);
+    lines.push(`                   \t'' as region_name,`);
+    lines.push(`                   \t'' as leaf_region_name,`);
+    lines.push(`                   \tnetwork_role_id,`);
+    lines.push(`                   \tdevice_type_id,`);
+    lines.push(`                   \tlongitude,`);
+    lines.push(`                   \tlatitude,`);
+    lines.push(`                   \tfacility_id,`);
+    lines.push(`                   \ttml_id,`);
+    lines.push(`                   \tsharding_id,`);
+    lines.push(`                   \tapply_net_id,`);
+    lines.push(`                   \towner_net_id`);
+    lines.push(`                   from`);
+    lines.push(`                   \t${sourceTable}`);
+    lines.push(`                   where`);
+    lines.push(`                   \tspec_id = {dataDict['spec_id']} `);
+    lines.push(`                    '''`);
+}
+
+// WHERE 条件拼接
 for (const field of allConditionKeys) {
     if (field === 'spec_id') continue;
-    lines.push(`        if dataDict.get('${field}',''):`);
-    lines.push(`            baseSql = baseSql + f''' and ${field}={dataDict['${field}']} '''`);
+    if (sqlConfig) {
+        const alias = sqlConfig.alias;
+        const dbField = alias + '.' + field;
+        lines.push(`        if dataDict.get('${field}',''):`);
+        lines.push(`            baseSql = baseSql + f''' and ${dbField}={dataDict['${field}']} '''`);
+    } else {
+        lines.push(`        if dataDict.get('${field}',''):`);
+        lines.push(`            baseSql = baseSql + f''' and ${field}={dataDict['${field}']} '''`);
+    }
 }
+
 lines.push('');
-lines.push(`        insertSql = f'''insert vertex {dataDict['name']} (ID, NAME, CODE, SPEC_ID, NM_IP, NM_CODE, NM_NAME, REGION_ID, LEAF_REGION_ID, REGION_NAME, LEAF_REGION_NAME,NETWORK_ROLE_ID, DEVICE_TYPE_ID, LONGITUDE, LATITUDE, FACILITY_ID, TML_ID, SHARDING_ID) VALUES  '''`);
+lines.push(`        insertSql = f'''insert vertex {dataDict['name']} (ID, NAME, CODE, SPEC_ID, NM_IP, NM_CODE, NM_NAME, REGION_ID, LEAF_REGION_ID, REGION_NAME, LEAF_REGION_NAME, APPLY_NET_ID, OWNER_NET_ID, NETWORK_ROLE_ID, DEVICE_TYPE_ID, LONGITUDE, LATITUDE, FACILITY_ID, TML_ID, SHARDING_ID) VALUES  '''`);
 lines.push('');
-lines.push(`        insertSqlValue= '''  '{id}':('{id}','{name}','{code}',{spec_id},'{nm_ip}','{nm_code}','{nm_name}','{region_id}','{leaf_region_id}','{region_name}','{leaf_region_name}','{network_role_id}','{device_type_id}','{longitude}','{latitude}','{facility_id}','{tml_id}','{sharding_id}')  '''`);
+lines.push(`        insertSqlValue= '''  '{id}':('{id}','{name}','{code}',{spec_id},'{nm_ip}','{nm_code}','{nm_name}','{region_id}','{leaf_region_id}','{region_name}','{leaf_region_name}','{apply_net_id}','{owner_net_id}','{network_role_id}','{device_type_id}','{longitude}','{latitude}','{facility_id}','{tml_id}','{sharding_id}')  '''`);
 lines.push('');
 lines.push(`        handler_data(dataDict['name'], baseSql, insertSqlValue, insertSql)`);
 
